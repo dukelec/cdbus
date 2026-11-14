@@ -35,8 +35,8 @@ always @(posedge clk) begin
     if (!cen) begin
         if (!wen)
             ram[addr] <= wd;
-
-        rd <= ram[addr];
+        else
+            rd <= ram[addr]; // the output is kept during a write
     end
 end
 
