@@ -37,16 +37,43 @@ module cd_sdpram
 // on read-write conflict, read delays 1 clock
 
 wire [D_WIDTH-1:0] rd_ori;
+
+`ifdef CD_SPRAM_NO_HOLD
+// the ram does not keep its output during a write: take the read data from rd_bk while the address
+// is not changed, so that a write never disturbs rd (it may be sampled in another clock domain)
+
+wire rd_do = !cen && wen;       // read at the next clock edge
+reg  rd_d;                      // rd_ori is new
+reg  ori_ok;                    // no write since the last read
+reg  bk_ok;                     // rd_bk is the data of ra_bk
+reg  [A_WIDTH-1:0] ra_q;        // address of the last read
+reg  [A_WIDTH-1:0] ra_bk;
 reg  [D_WIDTH-1:0] rd_bk;
-reg wen_d;
 
 always @(posedge clk) begin
-    wen_d <= wen;
-    if (wen_d)
+    rd_d <= rd_do;
+    if (rd_do)
+        ra_q <= ra;
+
+    if (!wen)
+        ori_ok <= 0;
+    else if (rd_do)
+        ori_ok <= 1;
+
+    if (rd_d) begin
         rd_bk <= rd_ori;
+        ra_bk <= ra_q;
+        bk_ok <= 1;
+    end
+    if (cen || (!wen && wa == ra_q)) // idle (known state after power-up), or the data is replaced
+        bk_ok <= 0;
 end
 
-assign rd = wen_d ? rd_ori : rd_bk;
+assign rd = (ori_ok && !(bk_ok && ra_bk == ra_q)) ? rd_ori : rd_bk;
+
+`else
+assign rd = rd_ori;
+`endif
 
 cd_spram #(.A_WIDTH(A_WIDTH), .D_WIDTH(D_WIDTH)) cd_spram_m(
     .clk(clk),

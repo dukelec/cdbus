@@ -149,15 +149,16 @@ after the write of INTF_CFG may still use the old mode: read INTF_CFG in the new
 
 Limits relative to the system clock of the core (sysclk, 40 MHz on the CDCTL-B module):
 
-|                                | SPI               | QSPI               |
-|--------------------------------|-------------------|--------------------|
-| SCK frequency                  | ≤ 1.4 × sysclk    | < 1 × sysclk       |
-| NSS high between two transfers | > 1 sysclk period | > 2 sysclk periods |
+|                                | SPI                                         | QSPI               |
+|--------------------------------|---------------------------------------------|--------------------|
+| SCK frequency                  | ≤ 1.4 × sysclk (≤ 1 × with `CD_SPRAM_ONLY`) | < 1 × sysclk       |
+| NSS high between two transfers | > 1 sysclk period                           | > 2 sysclk periods |
 
 To avoid:
 
  - Reading INT_FLAG right after a transfer that released or submitted a page, with NSS high for less than
-   4 sysclk periods (SPI) or 5 sysclk periods (QSPI): the flags are still the old ones, read INT_FLAG once more.
+   4 sysclk periods (SPI) or 5 sysclk periods (QSPI), one more with `CD_SPRAM_ONLY`:
+   the flags are still the old ones, read INT_FLAG once more.
  - QSPI without CRC mode: reading DAT or DAT_HOLD right after the transfer that released the page before it
    or wrote RX_ADDR, with the second rising edge of SCK less than 2 sysclk periods after NSS goes low.
    A transfer in between, such as the read of INT_FLAG, avoids it as well.

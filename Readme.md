@@ -358,6 +358,12 @@ Release a page only when bit0 of INT_FLAG is set for it, and keep two releases a
 (3 with `CD_SPRAM_ONLY`). Otherwise the pages still waiting are read from a wrong position,
 until all of them are released.
 
+**Single-port RAM:**
+
+With `CD_SPRAM_ONLY` the buffers use single-port RAM (`cd_spram`): a read that meets a write is done one clock later,
+so DAT must not be read in two consecutive clocks.
+The RAM has to keep its read data during a write; if it does not, define `CD_SPRAM_NO_HOLD` as well.
+
 
 ## Examples
 
