@@ -82,13 +82,13 @@ The CDBUS-BS mode is suitable for high-speed applications with few nodes, and is
 
 For protocols other than CDBUS over a plain UART (8N1 only), e.g. MODBUS RTU,
 the controller can pass raw frames through without header;
-it works with the traditional half-duplex mode and the full-duplex mode, set DIV_HS equal to DIV_LS and keep FILTER at 0xff.
+it works with all modes, set DIV_HS equal to DIV_LS and keep FILTER at 0xff.
 The CRC is left to the host, as with `CRC maintained by user`: the hardware neither appends nor checks it.
 
 RX: bytes are collected into pages of up to 255 bytes. A full page is committed at once and the frame goes on in the next page;
 the frame ends with a shorter page when the bus is idle for IDLE_WAIT_LEN, an empty page if the frame ends with a full one.
 RX_LEN is the byte count minus one, 0xff for an empty page. A single byte is dropped as noise, unless it follows a full page.
-In half-duplex mode, the echo of the own transmission is dropped unless the loopback bit is set.
+Except in full-duplex mode, the echo of the own transmission is dropped unless the loopback bit is set.
 
 TX: the page layout is the same as a CDBUS frame, `[reserved, reserved, data_len, data...]`, data_len + 2 bytes are sent (2 to 255):
 the bytes beyond the end of the page wrap around to the reserved bytes at the start.
@@ -96,6 +96,10 @@ A page that is ready when the previous one is sent follows it in the same frame,
 to send separate frames, write the next page only after bit5 of INT_FLAG is set.
 Otherwise the idle time between frames is IDLE_WAIT_LEN (half-duplex, if RX sees TX) plus TX_PERMIT_LEN plus the TX_EN pre-assert time,
 which must be longer than the IDLE_WAIT_LEN of the receiver.
+
+With the CDBUS-A or CDBUS-BS mode, conflicts are avoided as for CDBUS frames, if all nodes that send on their own use the same mode.
+In CDBUS-A mode, the first byte of the data is used for the arbitration and must be different for each node: a collision of equal ones is not detected.
+A plain UART device may only reply, before the transmission permit point of any other node; it sees a break character as a broken 0x00 byte.
 
 
 ## Block Diagram
@@ -160,8 +164,6 @@ Time unit: one bit period at the low-speed baud rate.
 | 0   | 1   | CDBUS-A mode (default)          |
 | 1   | 0   | CDBUS-BS mode                   |
 | 1   | 1   | Full-duplex mode                |
-
-Transparent mode only works with mode 00 and 11.
 
 
 **PIN_CFG:**
