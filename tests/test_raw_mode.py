@@ -138,6 +138,25 @@ async def test_cdbus(dut):
                 await exit_err()
         await check_no_rx(dut, idx, 'lost empty page received')
 
+    # an own break has no echo bytes, the next frame is received
+    await csr_write(dut, 0, REG_CTRL, BIT_TX_SEND_BREAK)
+    await Timer(50 * BIT_NS, unit='ns')
+    await raw_tx(dut, 1, b'\x11\x22\x33')
+    await raw_rx_check(dut, 0, b'\x11\x22\x33', [3])
+
+    # bs mode: both nodes send a break, then their frames in turn
+    for idx in [0, 1]:
+        await csr_write(dut, idx, REG_SETTING, BIT_SETTING_RAW | BIT_SETTING_MODE_BS)
+        await set_max_idle_len(dut, idx, 40)
+        await set_tx_permit_len(dut, idx, [10, 20][idx])
+    await Timer(100 * BIT_NS, unit='ns') # exceed max idle
+    cocotb.start_soon(raw_tx(dut, 0, b'\xa0\x01\x02'))
+    await raw_tx(dut, 1, b'\xa1\x03\x04\x05')
+    await raw_rx_check(dut, 1, b'\xa0\x01\x02', [3])
+    await raw_rx_check(dut, 0, b'\xa1\x03\x04\x05', [4])
+    await check_no_rx(dut, 0, 'echo not dropped')
+    await check_no_rx(dut, 1, 'echo not dropped')
+
     # loopback: own echo is kept
     await csr_write(dut, 0, REG_SETTING, BIT_SETTING_RAW | BIT_SETTING_RAW_LOOPBACK)
     data = bytes(range(255)) + b'\xcd\xcd'
@@ -145,6 +164,19 @@ async def test_cdbus(dut):
     await raw_tx(dut, 0, data[255:])
     await raw_rx_check(dut, 0, data, [255, 2])
     await raw_rx_check(dut, 1, data, [255, 2])
+
+    # arbitration mode: node 1 loses, receives the frame of node 0, then sends its own
+    for idx in [0, 1]:
+        await csr_write(dut, idx, REG_SETTING, BIT_SETTING_RAW | BIT_SETTING_MODE_ARBIT)
+        await set_div(dut, idx, 9, 9) # DIV 2 is too fast for the readback
+    await Timer(50, unit='us')
+    cocotb.start_soon(raw_tx(dut, 0, b'\xa0\x01\x02'))
+    await raw_tx(dut, 1, b'\xa1\x03\x04')
+    await raw_rx_check(dut, 1, b'\xa0\x01\x02', [3])
+    await raw_rx_check(dut, 0, b'\xa1\x03\x04', [3])
+    await Timer(50, unit='us')
+    await check_no_rx(dut, 0, 'echo not dropped')
+    await check_no_rx(dut, 1, 'echo not dropped')
 
     dut._log.info('test_cdbus done.')
     await exit_ok()

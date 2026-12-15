@@ -184,7 +184,8 @@ always @(posedge clk or negedge reset_n)
                 byte_cnt <= byte_cnt + 1'd1;
             end
 
-            if (raw && drop_echo)
+            // only with a byte: no echo after an own break or a lost arbitration
+            if (raw && drop_echo && des_data_clk)
                 drop_flag <= 1;
 
             if (abort) begin
